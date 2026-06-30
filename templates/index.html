@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>AI Rock Paper Scissors ✊✋✌️</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg: #04060a;
+      --accent: #00f260;
+      --accent-soft: rgba(0, 242, 96, .55);
+      --lose: #ff4d5e;
+      --draw: #ffd23f;
+      --glass: rgba(255, 255, 255, .045);
+      --glass-brd: rgba(255, 255, 255, .12);
+      --text: #eaf2ee;
+      --text-dim: rgba(234, 242, 238, .55);
+      --radius: 22px;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { height: 100%; }
+
+    body {
+      font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100svh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      overflow: hidden;
+      position: relative;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: -20%;
+      background:
+        radial-gradient(40% 35% at 50% 0%, rgba(0, 242, 96, .10), transparent 70%),
+        radial-gradient(45% 45% at 85% 100%, rgba(0, 180, 255, .06), transparent 70%),
+        radial-gradient(40% 40% at 12% 92%, rgba(170, 0, 255, .05), transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .spark { filter: drop-shadow(0 0 8px var(--accent-soft)); }
+
+    /* Loading screen */
+    .loader {
+      position: fixed; inset: 0; z-index: 50;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 22px;
+      background: var(--bg);
+      transition: opacity .6s ease, visibility .6s ease;
+    }
+    .loader.hide { opacity: 0; visibility: hidden; }
+    .loader h1 {
+      font-size: clamp(20px, 5vw, 30px); font-weight: 600;
+      letter-spacing: -.02em; display: flex; align-items: center; gap: .4ch;
+      text-align: center; padding: 0 16px;
+    }
+    .loader p {
+      font-family: 'Space Mono', monospace; font-size: 12px;
+      color: var(--text-dim); letter-spacing: .04em;
+    }
+    .spinner {
+      width: 46px; height: 46px; border-radius: 50%;
+      border: 3px solid rgba(255, 255, 255, .08); border-top-color: var(--accent);
+      animation: spin .9s linear infinite; box-shadow: 0 0 22px rgba(0, 242, 96, .25);
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Glass card */
+    .card {
+      position: relative; z-index: 2;
+      width: min(94vw, 1040px);
+      background: var(--glass);
+      border: 1px solid var(--glass-brd);
+      border-radius: var(--radius);
+      backdrop-filter: blur(18px) saturate(140%);
+      -webkit-backdrop-filter: blur(18px) saturate(140%);
+      box-shadow:
+        0 20px 60px rgba(0, 0, 0, .55),
+        inset 0 0 0 1px rgba(255, 255, 255, .02),
+        0 0 50px rgba(0, 242, 96, .06);
+      padding: 16px;
+      opacity: 0; transform: translateY(14px) scale(.99);
+      transition: opacity .7s ease, transform .7s ease;
+    }
+    .card.ready { opacity: 1; transform: none; }
+
+    .card-top {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; flex-wrap: wrap; padding: 6px 8px 14px;
+    }
+    .title {
+      font-size: clamp(17px, 2.6vw, 23px); font-weight: 600;
+      letter-spacing: -.01em; display: flex; align-items: center; gap: .45ch;
+    }
+    .subtitle {
+      font-family: 'Space Mono', monospace; font-size: 11px;
+      color: var(--text-dim); margin-top: 4px; letter-spacing: .02em;
+    }
+    .badge {
+      font-family: 'Space Mono', monospace; display: inline-flex;
+      align-items: center; gap: 8px; font-size: 11px; letter-spacing: .18em;
+      font-weight: 700; color: var(--accent); background: rgba(0, 242, 96, .07);
+      border: 1px solid rgba(0, 242, 96, .28); padding: 7px 12px;
+      border-radius: 999px; text-transform: uppercase; white-space: nowrap;
+    }
+    .dot {
+      width: 8px; height: 8px; border-radius: 50%; background: var(--accent);
+      animation: pulse 1.6s infinite;
+    }
+    @keyframes pulse {
+      0%   { box-shadow: 0 0 0 0 rgba(0, 242, 96, .55); }
+      70%  { box-shadow: 0 0 0 9px rgba(0, 242, 96, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(0, 242, 96, 0); }
+    }
+
+    /* Layout */
+    .game-grid {
+      display: grid; grid-template-columns: 1.25fr 1fr;
+      gap: 16px; padding: 4px 8px;
+    }
+    @media (max-width: 800px) { .game-grid { grid-template-columns: 1fr; } }
+
+    /* Stage */
+    .stage {
+      position: relative; border-radius: 14px; overflow: hidden;
+      background: #000; line-height: 0;
+      border: 1px solid rgba(255, 255, 255, .06);
+      transition: box-shadow .4s ease;
+    }
+    .stage.win  { box-shadow: 0 0 0 2px rgba(0, 242, 96, .55), 0 0 42px rgba(0, 242, 96, .35); }
+    .stage.lose { box-shadow: 0 0 0 2px rgba(255, 77, 94, .55), 0 0 42px rgba(255, 77, 94, .30); }
+    .stage.draw { box-shadow: 0 0 0 2px rgba(255, 210, 63, .55), 0 0 42px rgba(255, 210, 63, .30); }
+
+    #video { display: block; width: 100%; height: auto; }
+
+    .gbadge {
+      position: absolute; top: 10px; left: 10px; z-index: 4;
+      font-family: 'Space Mono', monospace; font-size: 11px; letter-spacing: .04em;
+      background: rgba(0, 0, 0, .45); border: 1px solid var(--glass-brd);
+      padding: 6px 10px; border-radius: 999px; color: var(--text);
+      backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    }
+
+    .countdown {
+      position: absolute; inset: 0; z-index: 5;
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'Space Grotesk', sans-serif; font-weight: 700;
+      font-size: clamp(56px, 16vw, 116px); color: #fff;
+      text-shadow: 0 0 30px rgba(0, 242, 96, .7); pointer-events: none;
+    }
+    .countdown.hide { display: none; }
+    .countdown.tick { animation: tick .62s ease; }
+    @keyframes tick {
+      0%   { opacity: 0; transform: scale(.5); }
+      30%  { opacity: 1; transform: scale(1.12); }
+      70%  { opacity: 1; transform: scale(1); }
+      100% { opacity: 0; transform: scale(.9); }
+    }
+
+    /* Panel */
+    .panel {
+      display: flex; flex-direction: column; gap: 16px; justify-content: center;
+    }
+    .versus { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .fighter {
+      flex: 1; text-align: center; background: rgba(255, 255, 255, .04);
+      border: 1px solid var(--glass-brd); border-radius: 16px; padding: 14px 8px;
+    }
+    .fighter .flabel {
+      font-family: 'Space Mono', monospace; font-size: 11px; letter-spacing: .18em;
+      color: var(--text-dim); text-transform: uppercase;
+    }
+    .fighter .emoji {
+      font-size: clamp(40px, 9vw, 62px); line-height: 1; margin-top: 8px;
+      display: block; filter: drop-shadow(0 4px 16px rgba(0, 0, 0, .5));
+    }
+    .fighter .emoji.bump { animation: bump .45s ease; }
+    @keyframes bump { 0% { transform: scale(.5) rotate(-8deg); } 60% { transform: scale(1.15); } 100% { transform: scale(1); } }
+    .vs {
+      font-family: 'Space Mono', monospace; font-weight: 700; color: var(--accent);
+      font-size: 13px; letter-spacing: .1em; opacity: .8;
+    }
+
+    .result {
+      text-align: center; font-weight: 700; font-size: clamp(22px, 4vw, 30px);
+      letter-spacing: .02em; min-height: 1.2em;
+    }
+    .result.win  { color: var(--accent); text-shadow: 0 0 22px rgba(0, 242, 96, .6); }
+    .result.lose { color: var(--lose);   text-shadow: 0 0 22px rgba(255, 77, 94, .55); }
+    .result.draw { color: var(--draw);   text-shadow: 0 0 22px rgba(255, 210, 63, .5); }
+
+    .score { display: flex; justify-content: center; gap: 26px; font-family: 'Space Mono', monospace; }
+    .stat { text-align: center; }
+    .stat .num { font-size: 26px; font-weight: 700; line-height: 1; }
+    .stat .lab { font-size: 10px; letter-spacing: .16em; color: var(--text-dim); text-transform: uppercase; margin-top: 4px; }
+    .stat.w .num { color: var(--accent); }
+    .stat.l .num { color: var(--lose); }
+    .stat.d .num { color: var(--draw); }
+
+    .controls { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; }
+    .btn {
+      font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 14px;
+      border: none; cursor: pointer; border-radius: 12px; padding: 11px 22px;
+      transition: transform .15s ease, box-shadow .25s ease;
+    }
+    .btn:active { transform: scale(.97); }
+    .btn-primary { background: var(--accent); color: #02160c; box-shadow: 0 8px 24px rgba(0, 242, 96, .3); }
+    .btn-primary:hover { box-shadow: 0 10px 30px rgba(0, 242, 96, .45); }
+    .btn-primary:disabled { opacity: .5; cursor: not-allowed; }
+    .btn-ghost { background: rgba(255, 255, 255, .06); color: var(--text); border: 1px solid var(--glass-brd); }
+    .btn-ghost:hover { background: rgba(255, 255, 255, .1); }
+
+    .toggle {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-family: 'Space Mono', monospace; font-size: 11px; color: var(--text-dim);
+      letter-spacing: .04em; cursor: pointer; user-select: none;
+    }
+    .toggle input {
+      appearance: none; -webkit-appearance: none; width: 34px; height: 18px;
+      border-radius: 999px; background: rgba(255, 255, 255, .12); position: relative;
+      cursor: pointer; transition: background .25s ease;
+    }
+    .toggle input:checked { background: rgba(0, 242, 96, .5); }
+    .toggle input::after {
+      content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px;
+      border-radius: 50%; background: #fff; transition: left .2s ease;
+    }
+    .toggle input:checked::after { left: 18px; }
+
+    .hint {
+      text-align: center; font-family: 'Space Mono', monospace; font-size: 11.5px;
+      color: var(--text-dim); padding: 12px 8px 4px; letter-spacing: .02em; min-height: 1.4em;
+    }
+    .hint b { color: var(--accent); font-weight: 700; }
+
+    .brand {
+      position: fixed; right: 16px; bottom: 14px; z-index: 6;
+      font-family: 'Space Mono', monospace; font-size: 12px; color: var(--text-dim);
+      letter-spacing: .04em; user-select: none;
+    }
+    .brand .by { opacity: .7; }
+    .brand .name { color: var(--text); transition: color .25s ease; }
+    .brand:hover .name { color: var(--accent); }
+
+    @media (max-width: 560px) {
+      .card { padding: 12px; border-radius: 18px; }
+      .brand { font-size: 11px; right: 12px; bottom: 10px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Loading screen -->
+  <div class="loader" id="loader">
+    <h1>AI Rock Paper Scissors <span class="spark">✊✋✌️</span></h1>
+    <div class="spinner" id="spinner"></div>
+    <p id="loadStatus">Starting camera &amp; hand tracking…</p>
+  </div>
+
+  <!-- Main app -->
+  <main class="card" id="card">
+    <div class="card-top">
+      <div>
+        <div class="title">AI Rock Paper Scissors <span class="spark">✊✋✌️</span></div>
+        <div class="subtitle">hand-gesture battle vs. the machine</div>
+      </div>
+      <div class="badge"><span class="dot"></span>Live</div>
+    </div>
+
+    <div class="game-grid">
+      <!-- Video -->
+      <div class="stage" id="stage">
+        <img id="video" alt="Live hand-tracking video" />
+        <div class="gbadge" id="gbadge">Show your hand</div>
+        <div class="countdown hide" id="countdown">3</div>
+      </div>
+
+      <!-- Game panel -->
+      <div class="panel">
+        <div class="versus">
+          <div class="fighter">
+            <div class="flabel">You</div>
+            <span class="emoji" id="youEmoji">❔</span>
+          </div>
+          <div class="vs">VS</div>
+          <div class="fighter">
+            <div class="flabel">AI</div>
+            <span class="emoji" id="aiEmoji">❔</span>
+          </div>
+        </div>
+
+        <div class="result" id="result">Press Play to start!</div>
+
+        <div class="score">
+          <div class="stat w"><div class="num" id="winNum">0</div><div class="lab">Wins</div></div>
+          <div class="stat l"><div class="num" id="loseNum">0</div><div class="lab">Losses</div></div>
+          <div class="stat d"><div class="num" id="drawNum">0</div><div class="lab">Draws</div></div>
+        </div>
+
+        <div class="controls">
+          <button class="btn btn-primary" id="playBtn">Play</button>
+          <button class="btn btn-ghost" id="resetBtn">Reset Score</button>
+          <label class="toggle"><input type="checkbox" id="autoChk" /> Auto</label>
+        </div>
+      </div>
+    </div>
+
+    <div class="hint" id="hint">
+      Show ✊ / ✋ / ✌️ to the camera, then press <b>Play</b>
+    </div>
+  </main>
+
+  <div class="brand"><span class="by">by</span> <span class="name">y3shiri</span></div>
+
+  <script>
+    // ─── MAIN APP ────────────────────────────────────────
+    const video = document.getElementById('video');
+    const card = document.getElementById('card');
+    const loader = document.getElementById('loader');
+    const stage = document.getElementById('stage');
+    const gbadge = document.getElementById('gbadge');
+    const countdown = document.getElementById('countdown');
+    const youEmoji = document.getElementById('youEmoji');
+    const aiEmoji = document.getElementById('aiEmoji');
+    const result = document.getElementById('result');
+    const winNum = document.getElementById('winNum');
+    const loseNum = document.getElementById('loseNum');
+    const drawNum = document.getElementById('drawNum');
+    const playBtn = document.getElementById('playBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const autoChk = document.getElementById('autoChk');
+    const hint = document.getElementById('hint');
+
+    const EMOJI = { rock: '✊', paper: '✋', scissors: '✌️' };
+    const RESULT_TEXT = { win: '🎉 YOU WIN!', lose: '💀 YOU LOSE!', draw: '🤝 DRAW!' };
+    const GLABEL = {
+      rock: '✊ Rock', paper: '✋ Paper', scissors: '✌️ Scissors',
+      invalid: '✋ Adjust your hand', none: 'Show your hand',
+    };
+
+    let busy = false;
+    let autoTimer = null;
+
+    function flashHint(text) {
+      hint.innerHTML = text;
+      setTimeout(() => {
+        hint.innerHTML = 'Show ✊ / ✋ / ✌️ to the camera, then press <b>Play</b>';
+      }, 2500);
+    }
+
+    function bump(el) {
+      el.classList.remove('bump');
+      void el.offsetWidth;
+      el.classList.add('bump');
+    }
+
+    function showRound(round) {
+      youEmoji.textContent = EMOJI[round.userMove] || '❔';
+      aiEmoji.textContent = EMOJI[round.aiMove] || '❔';
+      bump(youEmoji);
+      bump(aiEmoji);
+
+      result.textContent = RESULT_TEXT[round.result] || '?';
+      result.className = 'result ' + round.result;
+      stage.className = 'stage ' + round.result;
+
+      // Update scores
+      winNum.textContent = round.wins || 0;
+      loseNum.textContent = round.losses || 0;
+      drawNum.textContent = round.draws || 0;
+    }
+
+    async function runCountdown() {
+      countdown.classList.remove('hide');
+      for (const t of ['3', '2', '1', 'GO!']) {
+        countdown.textContent = t;
+        countdown.classList.remove('tick');
+        void countdown.offsetWidth;
+        countdown.classList.add('tick');
+        await new Promise(r => setTimeout(r, t === 'GO!' ? 480 : 650));
+      }
+      countdown.classList.add('hide');
+    }
+
+    async function playRound() {
+      if (busy) return;
+      busy = true;
+      playBtn.disabled = true;
+      result.className = 'result';
+      stage.className = 'stage';
+
+      await runCountdown();
+
+      try {
+        const res = await fetch('/play', { method: 'POST' });
+        const data = await res.json();
+
+        if (data.resolved) {
+          showRound(data.round);
+        } else {
+          flashHint('No clear gesture — show <b>✊ / ✋ / ✌️</b> and try again');
+        }
+      } catch (e) {
+        flashHint('Error connecting to server — is <b>app.py</b> running?');
+      }
+
+      busy = false;
+      playBtn.disabled = false;
+      if (autoChk.checked) scheduleAuto();
+    }
+
+    function scheduleAuto() {
+      clearTimeout(autoTimer);
+      autoTimer = setTimeout(() => {
+        if (autoChk.checked && !busy) playRound();
+      }, 1500);
+    }
+
+    playBtn.addEventListener('click', playRound);
+    resetBtn.addEventListener('click', async () => {
+      await fetch('/reset', { method: 'POST' });
+      youEmoji.textContent = '❔';
+      aiEmoji.textContent = '❔';
+      result.textContent = 'Press Play to start!';
+      result.className = 'result';
+      stage.className = 'stage';
+      winNum.textContent = '0';
+      loseNum.textContent = '0';
+      drawNum.textContent = '0';
+    });
+
+    autoChk.addEventListener('change', () => {
+      if (autoChk.checked && !busy) scheduleAuto();
+    });
+
+    // ─── SSE: Live game state ─────────────────────────────
+    const eventSource = new EventSource('/game');
+
+    eventSource.onmessage = function(e) {
+      try {
+        const data = JSON.parse(e.data);
+        gbadge.textContent = GLABEL[data.gesture] || 'Show your hand';
+        // Update scores from server
+        winNum.textContent = data.wins || 0;
+        loseNum.textContent = data.losses || 0;
+        drawNum.textContent = data.draws || 0;
+      } catch (err) {}
+    };
+
+    eventSource.onerror = function() {};
+
+    // ─── Boot ──────────────────────────────────────────────
+    video.src = '/video_feed';
+
+    video.onload = function() {
+      loader.classList.add('hide');
+      card.classList.add('ready');
+    };
+
+    setTimeout(() => {
+      loader.classList.add('hide');
+      card.classList.add('ready');
+    }, 5000);
+  </script>
+</body>
+</html>
